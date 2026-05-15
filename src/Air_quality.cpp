@@ -1,10 +1,4 @@
-/* 
- * Project myProject
- * Author: Your Name
- * Date: 
- * For comprehensive documentation and examples, please visit:
- * https://docs.particle.io/firmware/best-practices/firmware-template/
- */
+/* This program measures air quality data, publishes CSV/JSON to Particle Cloud, and exposes the latest JSON as a cloud variable for Home Assistant REST polling. 2026-04-07 22:50, Thomas Vikström */
 
 // Include Particle Device OS APIs
 
@@ -81,7 +75,7 @@ const uint16_t bitmap[64 * 96] = {
 
 // Interval timings in milliseconds
 const unsigned long interval1 = 1800000; // 1 hour --> 0.5 h
-const unsigned long interval2 = 60000; // 1 minute
+const unsigned long interval2 = 180000; // 3 minutes
 
 // Last action timestamps
 unsigned long previousMillis1 = 0;
@@ -98,6 +92,7 @@ GAS_GMXXX<TwoWire> gas;
 
 SensirionI2CSen5x sen5x;
 SensirionI2cScd4x scd4x;
+char json_str[512] = "";
 
 // Struct to hold AQI value and description
 struct AQIResult {
@@ -418,6 +413,7 @@ void setup() {
     }
 
     Wire.begin();
+    Particle.variable("air_quality_json", json_str);
 
     sen5x.begin(Wire);
     sen5x.startFanCleaning();
@@ -631,11 +627,10 @@ void loop() {
         Serial.println(errorMessage);
     } else {
 
-        char data_str[200];
+        char data_str[256];
         snprintf(data_str, sizeof(data_str), "%.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %d, %d, %d, %d, %d, %.2f, %s", ambientTemperature, ambientHumidity, vocIndex, noxIndex, massConcentrationPm1p0, massConcentrationPm2p5, massConcentrationPm4p0, massConcentrationPm10p0, co2CsvSlot, NO2, C2H5OH, VOC, CO,  aqiResult.intValue, aqiResult.decimalValue, aqiResult.description.c_str());
 
-        char json_str[256];
-        snprintf(
+        int json_len = snprintf(
             json_str,
             sizeof(json_str),
             "{\"ambientTemperature\":%.2f,\"ambientHumidity\":%.2f,\"vocIndex\":%.2f,\"noxIndex\":%.2f,\"pm1p0\":%.2f,\"pm2p5\":%.2f,\"pm4p0\":%.2f,\"pm10p0\":%.2f,\"co2\":%u,\"scdTemperature\":%.2f,\"scdHumidity\":%.2f,\"co2CsvSlot\":%.2f,\"no2\":%d,\"c2h5oh\":%d,\"voc\":%d,\"co\":%d,\"aqi\":%d,\"aqiDecimal\":%.2f,\"aqiDescription\":\"%s\"}",
@@ -657,8 +652,14 @@ void loop() {
             CO,
             aqiResult.intValue,
             aqiResult.decimalValue,
-            aqiResult.description.c_str());
+            aqiResult.description.c_str()
+        );
 
+        if (json_len < 0 || json_len >= (int)sizeof(json_str)) {
+            Serial.println("JSON truncated!");
+        } else {
+            Serial.println(json_str);
+        }
         Serial.print(data_str);
 
         Particle.publish("air_quality", data_str);
