@@ -1,0 +1,207 @@
+# Included by package.yaml. Keep this file separate from the main automations.yaml.
+- alias: Photon 2 air quality automatic recovery
+  id: photon_air_quality_recovery_20m
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: time_pattern
+      minutes: '/1'
+  conditions:
+    - condition: template
+      value_template: >-
+        {% set up = states('sensor.photon_diag_uptime_sec') | int(-1) %}
+        {% set n = states('sensor.photon_diag_incident_reboots') | int(-1) %}
+        {{ up >= 0 and 0 <= n < 3 and states('sensor.photon_diag_boot_count') | int(0) > 0
+           and states('sensor.photon_diag_recovery_locked') | lower == 'false'
+           and states('sensor.photon_diag_cloud') | lower == 'true'
+           and as_timestamp(now()) - as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed) < 150 }}
+    - condition: template
+      value_template: >-
+        {% set up = states('sensor.photon_diag_uptime_sec') | int(-1) %}
+        {% set age = states('sensor.photon_diag_sample_age_sec') | int(-2) %}
+        {% set ds = states('sensor.photon_diag_sample_seq') | int(-1) %}
+        {% set seq = states('sensor.photon_sample_seq') | int(-1) %}
+        {% set utc = states('sensor.photon_sample_utc') | int(0) %}
+        {% set boot = states('sensor.photon_diag_boot_count') | int(0) %}
+        {% set same = states('sensor.photon_boot_id') | int(-1) == boot %}
+        {% set clock = as_timestamp(now()) %}
+        {{ up >= 1200 and ((age == -1 and ds == 0) or
+           (age >= 1200 and ds > 0 and
+            (not same or seq < 0 or utc <= 0 or
+             (seq == ds and (clock - utc >= 1200 or
+              clock - as_timestamp(states.sensor.photon_sample_seq.last_changed) >= 1200))))) }}
+    - condition: template
+      value_template: >-
+        {{ as_timestamp(now()) - as_timestamp(state_attr('script.photon_air_quality_reboot', 'last_triggered'), 0) >= 1200 }}
+  actions:
+    - action: script.photon_air_quality_reboot
+
+- id: photon_air_quality_freshness_alert
+  alias: Photon 2 air quality · Freshness and recovery
+  description: >-
+    Monitor Photon 2 without sending device commands. Keep one local
+    notification until recovery.
+  triggers:
+    - trigger: template
+      id: stale
+      value_template: >-
+        {% set clock = as_timestamp(now()) | int -%}
+
+        {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+        {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+        {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+        {% set age = clock - utc -%}
+
+        {% set last = as_timestamp(states.sensor.photon_sample_seq.last_changed,
+        0) | int if seq > 0 else 0 -%}
+
+        {% set started = as_timestamp(states.sensor.photon_boot_id.last_changed,
+        0) | int if boot > 0 else 0 -%}
+
+        {% set stalled = clock - ([last, started] | max) -%}
+
+        {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+        {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+        {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+        as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) < 180
+        -%}
+
+        {% set locked = is_state('sensor.photon_diag_recovery_locked','True') -%}
+
+        {{ stale }}
+    - trigger: template
+      id: missing
+      value_template: >-
+        {% set clock = as_timestamp(now()) | int -%}
+
+        {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+        {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+        {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+        {% set age = clock - utc -%}
+
+        {% set last = as_timestamp(states.sensor.photon_sample_seq.last_changed,
+        0) | int if seq > 0 else 0 -%}
+
+        {% set started = as_timestamp(states.sensor.photon_boot_id.last_changed,
+        0) | int if boot > 0 else 0 -%}
+
+        {% set stalled = clock - ([last, started] | max) -%}
+
+        {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+        {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+        {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+        as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) < 180
+        -%}
+
+        {% set locked = is_state('sensor.photon_diag_recovery_locked','True') -%}
+
+        {{ not valid or not diag }}
+      for: '00:10:00'
+    - trigger: template
+      id: lockout
+      value_template: >-
+        {% set clock = as_timestamp(now()) | int -%}
+
+        {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+        {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+        {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+        {% set age = clock - utc -%}
+
+        {% set last = as_timestamp(states.sensor.photon_sample_seq.last_changed,
+        0) | int if seq > 0 else 0 -%}
+
+        {% set started = as_timestamp(states.sensor.photon_boot_id.last_changed,
+        0) | int if boot > 0 else 0 -%}
+
+        {% set stalled = clock - ([last, started] | max) -%}
+
+        {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+        {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+        {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+        as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) < 180
+        -%}
+
+        {% set locked = is_state('sensor.photon_diag_recovery_locked','True') -%}
+
+        {{ locked and diag }}
+    - trigger: template
+      id: recovered
+      value_template: >-
+        {% set clock = as_timestamp(now()) | int -%}
+
+        {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+        {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+        {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+        {% set age = clock - utc -%}
+
+        {% set last = as_timestamp(states.sensor.photon_sample_seq.last_changed,
+        0) | int if seq > 0 else 0 -%}
+
+        {% set started = as_timestamp(states.sensor.photon_boot_id.last_changed,
+        0) | int if boot > 0 else 0 -%}
+
+        {% set stalled = clock - ([last, started] | max) -%}
+
+        {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+        {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+        {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+        as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) < 180
+        -%}
+
+        {% set locked = is_state('sensor.photon_diag_recovery_locked','True') -%}
+
+        {{ valid and not stale and diag and not locked }}
+      for: '00:01:00'
+  conditions: []
+  actions:
+    - if:
+        - condition: trigger
+          id: recovered
+      then:
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: photon_air_quality_health
+      else:
+        - action: persistent_notification.create
+          data:
+            notification_id: photon_air_quality_health
+            title: Photon 2 air quality needs attention
+            message: >-
+              {% if is_state('sensor.photon_diag_recovery_locked','True') %}
+
+              Automatic resets are locked. Check the recovery state and watchdog.
+
+              {% elif trigger.id == 'missing' %}
+
+              Sample metadata or diagnostics have been unavailable for 10 minutes.
+
+              {% else %}
+
+              The sample timestamp or sequence has not advanced for at least 10
+              minutes.
+
+              {% endif %}
+
+
+              [Open Air Quality diagnostics](/air-quality/diagnostics)
+  mode: queued

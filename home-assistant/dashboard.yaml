@@ -1,0 +1,741 @@
+views:
+  - type: sections
+    title: Photon 2
+    path: photon-2
+    max_columns: 3
+    header:
+      layout: responsive
+      card:
+        type: markdown
+        content: >-
+          {% set clock = as_timestamp(now()) | int -%}
+
+          {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+          {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+          {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+          {% set age = clock - utc -%}
+
+          {% set last =
+          as_timestamp(states.sensor.photon_sample_seq.last_changed, 0) | int if
+          seq > 0 else 0 -%}
+
+          {% set started =
+          as_timestamp(states.sensor.photon_boot_id.last_changed, 0) | int if
+          boot > 0 else 0 -%}
+
+          {% set stalled = clock - ([last, started] | max) -%}
+
+          {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+          {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+          {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+          as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) <
+          180 -%}
+
+          {% set locked = is_state('sensor.photon_diag_recovery_locked','True')
+          -%}
+
+          {% set n =
+          expand(["sensor.particle_co2","sensor.particle_co2_csv_slot","sensor.particle_aqi","sensor.particle_aqi_decimal","sensor.particle_aqi_description","sensor.particle_pm1_0","sensor.particle_pm2_5","sensor.particle_pm4_0","sensor.particle_pm10","sensor.particle_ambient_temperature","sensor.particle_scd_temperature","sensor.particle_ambient_humidity","sensor.particle_scd_humidity","sensor.particle_voc_index","sensor.particle_nox_index","sensor.particle_no2","sensor.particle_c2h5oh","sensor.particle_voc","sensor.particle_co"])
+          | rejectattr('state','in',['unknown','unavailable','','None','none'])
+          | list | count -%}
+
+          {% if valid -%}
+
+          **Last successful sample** {{ utc | timestamp_custom('%d %b %Y,
+          %H:%M:%S', true) }} · {{ ([age,0] | max) // 60 }} min ago
+
+
+          Sample **#{{ seq }}** · Boot {{ boot }} · {{ n }}/19 sensors · {{
+          (states('sensor.photon_diag_recovery_state') | replace('_',' ') |
+          capitalize) if diag else 'Diagnostics offline' }}
+
+          {% if stale %}
+
+          <ha-alert alert-type="warning">{% if age >= 600 %}No fresh sample for
+          {{ age // 60 }} minutes.{% else %}Sample sequence has not advanced for
+          {{ stalled // 60 }} minutes.{% endif %}</ha-alert>
+
+          {% endif %}
+
+          {% else %}
+
+          <ha-alert alert-type="warning">No valid Photon 2 sample timestamp or
+          sequence. Check device time and connectivity.</ha-alert>
+
+          {% endif %}
+
+          {% if n < 19 %}
+
+          <ha-alert alert-type="warning">{{ 19 - n }} of 19 air quality readings
+          unavailable.</ha-alert>
+
+          {% endif %}
+
+          {% if not diag %}
+
+          <ha-alert alert-type="warning">Diagnostics unavailable or older than 3
+          minutes. Diagnostic values may be stale.</ha-alert>
+
+          {% elif locked %}
+
+          <ha-alert alert-type="error">Automatic resets are locked. Check the
+          recovery details.</ha-alert>
+
+          {% endif %}
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Carbon dioxide
+            icon: mdi:molecule-co2
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_co2
+            name: CO₂
+            color: teal
+            icon: mdi:molecule-co2
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_co2_csv_slot
+            name: CO₂ CSV slot
+            color: teal
+            icon: mdi:table-column
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: CO₂ · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_co2
+                name: CO₂
+              - entity: sensor.particle_co2_csv_slot
+                name: CO₂ CSV slot
+          - type: heading
+            heading: Air quality index
+            icon: mdi:gauge
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_aqi
+            name: AQI
+            color: blue
+            icon: mdi:gauge
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_aqi_decimal
+            name: AQI decimal
+            color: blue
+            icon: mdi:decimal
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: AQI · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_aqi
+                name: AQI
+              - entity: sensor.particle_aqi_decimal
+                name: AQI decimal
+          - type: tile
+            entity: sensor.particle_aqi_description
+            name: AQI description
+            color: blue
+            icon: mdi:air-filter
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: history-graph
+            title: AQI description · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_aqi_description
+                name: AQI description
+      - type: grid
+        cards:
+          - type: heading
+            heading: Particulate matter
+            icon: mdi:blur
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_pm1_0
+            name: PM1.0
+            color: deep-purple
+            icon: mdi:blur
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_pm2_5
+            name: PM2.5
+            color: deep-purple
+            icon: mdi:blur
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_pm4_0
+            name: PM4.0
+            color: deep-purple
+            icon: mdi:blur
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_pm10
+            name: PM10
+            color: deep-purple
+            icon: mdi:blur
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: Particulate matter · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_pm1_0
+                name: PM1.0
+              - entity: sensor.particle_pm2_5
+                name: PM2.5
+              - entity: sensor.particle_pm4_0
+                name: PM4.0
+              - entity: sensor.particle_pm10
+                name: PM10
+          - type: heading
+            heading: Temperature & humidity
+            icon: mdi:thermometer-water
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_ambient_temperature
+            name: Ambient temp.
+            color: red
+            icon: mdi:thermometer
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_scd_temperature
+            name: SCD temp.
+            color: red
+            icon: mdi:thermometer
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: Temperature · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_ambient_temperature
+                name: Ambient temp.
+              - entity: sensor.particle_scd_temperature
+                name: SCD temp.
+          - type: tile
+            entity: sensor.particle_ambient_humidity
+            name: Ambient RH
+            color: cyan
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_scd_humidity
+            name: SCD RH
+            color: cyan
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: Humidity · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_ambient_humidity
+                name: Ambient RH
+              - entity: sensor.particle_scd_humidity
+                name: SCD RH
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gas indices
+            icon: mdi:chart-line
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_voc_index
+            name: VOC index
+            color: orange
+            icon: mdi:chart-line
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_nox_index
+            name: NOₓ index
+            color: orange
+            icon: mdi:chart-line
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: Gas indices · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_voc_index
+                name: VOC index
+              - entity: sensor.particle_nox_index
+                name: NOₓ index
+          - type: heading
+            heading: Gas concentrations
+            icon: mdi:molecule
+            heading_style: title
+          - type: tile
+            entity: sensor.particle_no2
+            name: NO₂
+            color: amber
+            icon: mdi:molecule
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_c2h5oh
+            name: Ethanol
+            color: amber
+            icon: mdi:molecule
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_voc
+            name: VOC
+            color: amber
+            icon: mdi:molecule
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.particle_co
+            name: CO
+            color: amber
+            icon: mdi:molecule
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: history-graph
+            title: Gas levels · 24 h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.particle_no2
+                name: NO₂
+              - entity: sensor.particle_c2h5oh
+                name: Ethanol
+              - entity: sensor.particle_voc
+                name: VOC
+              - entity: sensor.particle_co
+                name: CO
+  - type: sections
+    title: Diagnostics
+    path: diagnostics
+    max_columns: 3
+    header:
+      layout: responsive
+      card:
+        type: markdown
+        content: >-
+          {% set clock = as_timestamp(now()) | int -%}
+
+          {% set utc = states('sensor.photon_sample_utc') | int(0) -%}
+
+          {% set seq = states('sensor.photon_sample_seq') | int(0) -%}
+
+          {% set boot = states('sensor.photon_boot_id') | int(0) -%}
+
+          {% set age = clock - utc -%}
+
+          {% set last =
+          as_timestamp(states.sensor.photon_sample_seq.last_changed, 0) | int if
+          seq > 0 else 0 -%}
+
+          {% set started =
+          as_timestamp(states.sensor.photon_boot_id.last_changed, 0) | int if
+          boot > 0 else 0 -%}
+
+          {% set stalled = clock - ([last, started] | max) -%}
+
+          {% set valid = utc > 0 and seq > 0 and boot > 0 and age >= -60 -%}
+
+          {% set stale = valid and (age >= 600 or stalled >= 600) -%}
+
+          {% set diag = has_value('sensor.photon_diag_uptime_sec') and clock -
+          as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed, 0) <
+          180 -%}
+
+          {% set locked = is_state('sensor.photon_diag_recovery_locked','True')
+          -%}
+
+          {% set n =
+          expand(["sensor.particle_co2","sensor.particle_co2_csv_slot","sensor.particle_aqi","sensor.particle_aqi_decimal","sensor.particle_aqi_description","sensor.particle_pm1_0","sensor.particle_pm2_5","sensor.particle_pm4_0","sensor.particle_pm10","sensor.particle_ambient_temperature","sensor.particle_scd_temperature","sensor.particle_ambient_humidity","sensor.particle_scd_humidity","sensor.particle_voc_index","sensor.particle_nox_index","sensor.particle_no2","sensor.particle_c2h5oh","sensor.particle_voc","sensor.particle_co"])
+          | rejectattr('state','in',['unknown','unavailable','','None','none'])
+          | list | count -%}
+
+          {% if valid -%}
+
+          **Last successful sample** {{ utc | timestamp_custom('%d %b %Y,
+          %H:%M:%S', true) }} · {{ ([age,0] | max) // 60 }} min ago
+
+
+          Sample **#{{ seq }}** · Boot {{ boot }} · {{ n }}/19 sensors · {{
+          (states('sensor.photon_diag_recovery_state') | replace('_',' ') |
+          capitalize) if diag else 'Diagnostics offline' }}
+
+          {% if stale %}
+
+          <ha-alert alert-type="warning">{% if age >= 600 %}No fresh sample for
+          {{ age // 60 }} minutes.{% else %}Sample sequence has not advanced for
+          {{ stalled // 60 }} minutes.{% endif %}</ha-alert>
+
+          {% endif %}
+
+          {% else %}
+
+          <ha-alert alert-type="warning">No valid Photon 2 sample timestamp or
+          sequence. Check device time and connectivity.</ha-alert>
+
+          {% endif %}
+
+          {% if n < 19 %}
+
+          <ha-alert alert-type="warning">{{ 19 - n }} of 19 air quality readings
+          unavailable.</ha-alert>
+
+          {% endif %}
+
+          {% if not diag %}
+
+          <ha-alert alert-type="warning">Diagnostics unavailable or older than 3
+          minutes. Diagnostic values may be stale.</ha-alert>
+
+          {% elif locked %}
+
+          <ha-alert alert-type="error">Automatic resets are locked. Check the
+          recovery details.</ha-alert>
+
+          {% endif %}
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Connectivity
+            heading_style: title
+            icon: mdi:wifi
+          - type: tile
+            entity: sensor.photon_diag_wifi_rssi
+            name: Wi-Fi signal
+            icon: mdi:wifi
+            color: blue
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.photon_diag_wifi_quality
+            name: Link quality
+            icon: mdi:signal
+            color: teal
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: markdown
+            content: >-
+              | Metric | Value |
+
+              |:--|--:|
+
+              | Wi-Fi | {{ 'Connected' if states('sensor.photon_diag_wifi') |
+              lower == 'true' else 'Offline' if
+              states('sensor.photon_diag_wifi') | lower == 'false' else '—' }} |
+
+              | Particle Cloud | {{ 'Connected' if
+              states('sensor.photon_diag_cloud') | lower == 'true' else
+              'Offline' if states('sensor.photon_diag_cloud') | lower == 'false'
+              else '—' }} |
+
+              | Wi-Fi drops | {{ states('sensor.photon_diag_wifi_disconnects')
+              }} |
+
+              | Cloud drops | {{ states('sensor.photon_diag_cloud_disconnects')
+              }} |
+          - type: history-graph
+            title: Signal · 7 days
+            hours_to_show: 168
+            entities:
+              - entity: sensor.photon_diag_wifi_rssi
+                name: RSSI
+          - type: history-graph
+            title: Quality · 7 days
+            hours_to_show: 168
+            entities:
+              - entity: sensor.photon_diag_wifi_quality
+                name: Quality
+          - type: history-graph
+            title: Disconnects · 90 days
+            hours_to_show: 2160
+            entities:
+              - entity: sensor.photon_diag_wifi_disconnects
+                name: Wi-Fi
+              - entity: sensor.photon_diag_cloud_disconnects
+                name: Cloud
+      - type: grid
+        cards:
+          - type: heading
+            heading: Device health
+            heading_style: title
+            icon: mdi:chip
+          - type: button
+            name: Reboot Photon 2
+            icon: mdi:restart
+            icon_height: 30px
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.photon_air_quality_reboot
+              confirmation:
+                text: >-
+                  Reboot Photon 2? This uses one of three attempts for
+                  this incident. Allow about four minutes for readings to
+                  resume.
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            grid_options:
+              columns: 12
+              rows: 2
+          - type: markdown
+            content: >-
+              {% set used = states('sensor.photon_diag_incident_reboots') |
+              int(-1) -%}
+
+              {% if states('sensor.photon_diag_recovery_locked') | lower ==
+              'true' or used >= 3 %}
+
+              **Recovery locked.** Check the device before retrying.
+
+              {% elif used >= 0 %}
+
+              **{{ 3 - used }} of 3 reboots available** · Shared with firmware
+              recovery.
+
+              {% else %}
+
+              **Waiting for diagnostics.**
+
+              {% endif %}
+
+
+              Automatic recovery requires 20 minutes without a fresh sample and
+              a live cloud connection. The limit resets after 30 healthy
+              minutes.
+            grid_options:
+              columns: 12
+              rows: auto
+          - type: markdown
+            content: >-
+              {% set u = states('sensor.photon_diag_uptime_sec') | int(-1) -%}
+
+              **Uptime**
+
+
+              {{ '%dd %02dh %02dm' | format(u // 86400, u % 86400 // 3600, u %
+              3600 // 60) if u >= 0 else '—' }}
+            grid_options:
+              columns: 6
+              rows: 2
+          - type: markdown
+            content: >-
+              **Free memory**
+
+
+              {{ (states('sensor.photon_diag_free_memory') | float / 1048576) |
+              round(2) ~ ' MiB' if has_value('sensor.photon_diag_free_memory')
+              else '—' }}
+            grid_options:
+              columns: 6
+              rows: 2
+          - type: markdown
+            content: >-
+              | Metric | Value |
+
+              |:--|--:|
+
+              | Firmware | {{ states('sensor.photon_diag_firmware') }} |
+
+              | Boot count | {{ states('sensor.photon_diag_boot_count') }} |
+
+              | Last reset | {{ {0:'Not recorded',10:'Unknown',20:'Reset
+              pin',30:'Power management',40:'Power
+              on',50:'Brownout',60:'Watchdog',70:'Firmware update',80:'Update
+              error',90:'Update timeout',100:'Factory reset',110:'Safe
+              mode',120:'DFU',130:'Panic',140:'User reset',150:'Config
+              update'}.get(states('sensor.photon_diag_last_reset_reason') |
+              int(0), 'Code ' ~ states('sensor.photon_diag_last_reset_reason'))
+              }} |
+
+              | Watchdog | {{ 'Armed' if
+              states('sensor.photon_diag_watchdog_armed') | lower == 'true' else
+              'Disarmed' if states('sensor.photon_diag_watchdog_armed') | lower
+              == 'false' else '—' }} |
+
+              | Recovery | {{ states('sensor.photon_diag_recovery_state') |
+              replace('_',' ') | capitalize }} |
+
+              | Reset lock | {{ 'Locked' if
+              states('sensor.photon_diag_recovery_locked') | lower == 'true'
+              else 'Off' if states('sensor.photon_diag_recovery_locked') | lower
+              == 'false' else '—' }} |
+
+              | Reboots this incident | {{
+              states('sensor.photon_diag_incident_reboots') }} / 3 |
+
+              | Soft retries | {{ states('sensor.photon_diag_soft_retries') }} |
+
+              | Incidents | {{ states('sensor.photon_diag_incident_count') }} |
+
+              | Automatic resets | {{
+              states('sensor.photon_diag_total_auto_reboots') }} |
+
+              | Watchdog resets | {{
+              states('sensor.photon_diag_watchdog_resets') }} |
+
+              | Last recovery | {{
+              states('sensor.photon_diag_last_recovery_reason') }} |
+
+              | Recovery time | {{
+              (states('sensor.photon_diag_last_recovery_utc') | int(0)) |
+              timestamp_custom('%d %b, %H:%M:%S',true) if
+              states('sensor.photon_diag_last_recovery_utc') | int(0) > 0 else
+              '—' }} |
+          - type: history-graph
+            title: Resets · 90 days
+            hours_to_show: 2160
+            entities:
+              - entity: sensor.photon_diag_total_auto_reboots
+                name: Automatic
+              - entity: sensor.photon_diag_watchdog_resets
+                name: Watchdog
+          - type: history-graph
+            title: Uptime · 30 days
+            hours_to_show: 720
+            entities:
+              - entity: sensor.photon_diag_uptime_sec
+                name: Uptime
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sample delivery
+            heading_style: title
+            icon: mdi:cloud-check-outline
+          - type: tile
+            entity: sensor.photon_diag_sample_seq
+            name: Sample no.
+            icon: mdi:counter
+            color: teal
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: tile
+            entity: sensor.photon_diag_publish_failures
+            name: Publish errors
+            icon: mdi:cloud-alert
+            color: orange
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: markdown
+            content: >-
+              | Metric | Value |
+
+              |:--|--:|
+
+              | Last sampled | {{ (states('sensor.photon_diag_last_sample_utc')
+              | int(0)) | timestamp_custom('%d %b, %H:%M:%S',true) if
+              states('sensor.photon_diag_last_sample_utc') | int(0) > 0 else '—'
+              }} |
+
+              | Cloud confirmed | {{
+              (states('sensor.photon_diag_last_publish_utc') | int(0)) |
+              timestamp_custom('%d %b, %H:%M:%S',true) if
+              states('sensor.photon_diag_last_publish_utc') | int(0) > 0 else
+              '—' }} |
+
+              | Sample age at poll | {{
+              states('sensor.photon_diag_sample_age_sec') }} s |
+
+              | Ack age at poll | {{
+              states('sensor.photon_diag_publish_age_sec') }} s |
+
+              | CSV failures | {{ states('sensor.photon_diag_csv_failures') }} |
+
+              | SEN5x errors | {{ states('sensor.photon_diag_sen5x_errors') }} |
+
+              | SCD41 errors | {{ states('sensor.photon_diag_scd41_errors') }} |
+
+              | Gas sensor errors | {{ states('sensor.photon_diag_gas_errors')
+              }} |
+
+              | Format errors | {{ states('sensor.photon_diag_format_errors') }}
+              |
+          - type: heading
+            heading: Last fault
+            heading_style: title
+            icon: mdi:history
+          - type: markdown
+            content: >-
+              {% if states('sensor.photon_diag_fault_utc') | int(0) > 0 or
+              states('sensor.photon_diag_fault_flags') | int(0) > 0 or
+              states('sensor.photon_diag_fault_ack_age') | int(0) > 0 %}
+
+              | Metric | Value |
+
+              |:--|--:|
+
+              | Recorded | {{ (states('sensor.photon_diag_fault_utc') | int(0))
+              | timestamp_custom('%d %b, %H:%M:%S',true) if
+              states('sensor.photon_diag_fault_utc') | int(0) > 0 else '—' }} |
+
+              | Signal | {{ states('sensor.photon_diag_fault_rssi') }} dBm |
+
+              | Free memory | {{ states('sensor.photon_diag_fault_free') }} B |
+
+              | Sample | {{ states('sensor.photon_diag_fault_seq') }} |
+
+              | Ack age | {{ states('sensor.photon_diag_fault_ack_age') }} s |
+
+              | Flags | {{ states('sensor.photon_diag_fault_flags') }} |
+
+              {% elif has_value('sensor.photon_diag_fault_utc') %}
+
+              No software recovery recorded.
+
+              {% else %}
+
+              Fault history unavailable.
+
+              {% endif %}
+          - type: history-graph
+            title: Memory · 30 days
+            hours_to_show: 720
+            entities:
+              - entity: sensor.photon_diag_free_memory
+                name: Free memory
+          - type: markdown
+            content: >-
+              Disconnects and errors count from the last boot. Automatic resets
+              and incidents persist across boots. Long-term charts fill as Home
+              Assistant records data.

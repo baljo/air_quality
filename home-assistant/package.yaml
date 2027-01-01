@@ -1,0 +1,302 @@
+# Photon 2 v1.1.1 | Diagnostics, sample metadata and 19 readings
+rest:
+  - resource: !secret photon_air_quality_diag_url
+    headers: &photon2_headers
+      Authorization: !secret photon_authorization
+    scan_interval: 60
+    sensor:
+      - name: "Photon diag firmware"
+        unique_id: air_quality_photon_diag_firmware
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('firmware') }}"
+      - name: "Photon diag uptime sec"
+        unique_id: air_quality_photon_diag_uptime_sec
+        unit_of_measurement: "s"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('uptimeSec') }}"
+      - name: "Photon diag boot count"
+        unique_id: air_quality_photon_diag_boot_count
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('bootCount') }}"
+      - name: "Photon diag last reset reason"
+        unique_id: air_quality_photon_diag_last_reset_reason
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('lastResetReason') }}"
+      - name: "Photon diag wifi"
+        unique_id: air_quality_photon_diag_wifi
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('wifi') }}"
+      - name: "Photon diag cloud"
+        unique_id: air_quality_photon_diag_cloud
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('cloud') }}"
+      - name: "Photon diag wifi rssi"
+        unique_id: air_quality_photon_diag_wifi_rssi
+        unit_of_measurement: "dBm"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('wifiRSSI') }}"
+      - name: "Photon diag wifi quality"
+        unique_id: air_quality_photon_diag_wifi_quality
+        unit_of_measurement: "%"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('wifiQuality') }}"
+      - name: "Photon diag wifi disconnects"
+        unique_id: air_quality_photon_diag_wifi_disconnects
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('wifiDisconnects') }}"
+      - name: "Photon diag cloud disconnects"
+        unique_id: air_quality_photon_diag_cloud_disconnects
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('cloudDisconnects') }}"
+      - name: "Photon diag free memory"
+        unique_id: air_quality_photon_diag_free_memory
+        unit_of_measurement: "B"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('freeMemory') }}"
+      - name: "Photon diag sample seq"
+        unique_id: air_quality_photon_diag_sample_seq
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('sampleSeq') }}"
+      - name: "Photon diag last sample utc"
+        unique_id: air_quality_photon_diag_last_sample_utc
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('lastSampleUtc') }}"
+      - name: "Photon diag last publish utc"
+        unique_id: air_quality_photon_diag_last_publish_utc
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('lastPublishUtc') }}"
+      - name: "Photon diag sample age sec"
+        unique_id: air_quality_photon_diag_sample_age_sec
+        unit_of_measurement: "s"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('sampleAgeSec') }}"
+      - name: "Photon diag publish age sec"
+        unique_id: air_quality_photon_diag_publish_age_sec
+        unit_of_measurement: "s"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('publishAgeSec') }}"
+      - name: "Photon diag publish failures"
+        unique_id: air_quality_photon_diag_publish_failures
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('publishFailures') }}"
+      - name: "Photon diag csv failures"
+        unique_id: air_quality_photon_diag_csv_failures
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('csvFailures') }}"
+      - name: "Photon diag sen5x errors"
+        unique_id: air_quality_photon_diag_sen5x_errors
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('sen5xErrors') }}"
+      - name: "Photon diag scd41 errors"
+        unique_id: air_quality_photon_diag_scd41_errors
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('scd41Errors') }}"
+      - name: "Photon diag gas errors"
+        unique_id: air_quality_photon_diag_gas_errors
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('gasErrors') }}"
+      - name: "Photon diag format errors"
+        unique_id: air_quality_photon_diag_format_errors
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('formatErrors') }}"
+      - name: "Photon diag incident count"
+        unique_id: air_quality_photon_diag_incident_count
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('incidentCount') }}"
+      - name: "Photon diag incident reboots"
+        unique_id: air_quality_photon_diag_incident_reboots
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('incidentReboots') }}"
+      - name: "Photon diag total auto reboots"
+        unique_id: air_quality_photon_diag_total_auto_reboots
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('totalAutoReboots') }}"
+      - name: "Photon diag watchdog resets"
+        unique_id: air_quality_photon_diag_watchdog_resets
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('watchdogResets') }}"
+      - name: "Photon diag last recovery reason"
+        unique_id: air_quality_photon_diag_last_recovery_reason
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('lastRecoveryReason') }}"
+      - name: "Photon diag last recovery utc"
+        unique_id: air_quality_photon_diag_last_recovery_utc
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('lastRecoveryUtc') }}"
+      - name: "Photon diag recovery state"
+        unique_id: air_quality_photon_diag_recovery_state
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('recoveryState') }}"
+      - name: "Photon diag recovery locked"
+        unique_id: air_quality_photon_diag_recovery_locked
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('recoveryLocked') }}"
+      - name: "Photon diag watchdog armed"
+        unique_id: air_quality_photon_diag_watchdog_armed
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('watchdogArmed') }}"
+      - name: "Photon diag soft retries"
+        unique_id: air_quality_photon_diag_soft_retries
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('softRetries') }}"
+      - name: "Photon diag fault utc"
+        unique_id: air_quality_photon_diag_fault_utc
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultUtc') }}"
+      - name: "Photon diag fault rssi"
+        unique_id: air_quality_photon_diag_fault_rssi
+        unit_of_measurement: "dBm"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultRssi') }}"
+      - name: "Photon diag fault free"
+        unique_id: air_quality_photon_diag_fault_free
+        unit_of_measurement: "B"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultFree') }}"
+      - name: "Photon diag fault seq"
+        unique_id: air_quality_photon_diag_fault_seq
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultSeq') }}"
+      - name: "Photon diag fault flags"
+        unique_id: air_quality_photon_diag_fault_flags
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultFlags') }}"
+      - name: "Photon diag fault ack age"
+        unique_id: air_quality_photon_diag_fault_ack_age
+        unit_of_measurement: "s"
+        state_class: measurement
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('faultAckAge') }}"
+
+  - resource: !secret photon_air_quality_json_url
+    headers: *photon2_headers
+    scan_interval: 60
+    sensor:
+      - name: "Photon sample utc"
+        unique_id: air_quality_photon_sample_utc
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('sampleUtc') }}"
+      - name: "Photon sample seq"
+        unique_id: air_quality_photon_sample_seq
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('sampleSeq') }}"
+      - name: "Photon boot id"
+        unique_id: air_quality_photon_boot_id
+        value_template: "{{ (value_json.result | default('{}') | from_json({})).get('bootId') }}"
+      - name: "Particle ambient temperature"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).ambientTemperature }}"
+
+      - name: "Particle ambient humidity"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).ambientHumidity }}"
+
+      - name: "Particle VOC index"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).vocIndex }}"
+
+      - name: "Particle NOx index"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).noxIndex }}"
+
+      - name: "Particle PM1.0"
+        unit_of_measurement: "µg/m³"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).pm1p0 }}"
+
+      - name: "Particle PM2.5"
+        unit_of_measurement: "µg/m³"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).pm2p5 }}"
+
+      - name: "Particle PM4.0"
+        unit_of_measurement: "µg/m³"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).pm4p0 }}"
+
+      - name: "Particle PM10"
+        unit_of_measurement: "µg/m³"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).pm10p0 }}"
+
+      - name: "Particle CO2"
+        unit_of_measurement: "ppm"
+        device_class: carbon_dioxide
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).co2 }}"
+
+      - name: "Particle SCD temperature"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).scdTemperature }}"
+
+      - name: "Particle SCD humidity"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).scdHumidity }}"
+
+      - name: "Particle CO2 CSV slot"
+        unit_of_measurement: "ppm"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).co2CsvSlot }}"
+
+      - name: "Particle NO2"
+        unit_of_measurement: "ppb"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).no2 }}"
+
+      - name: "Particle C2H5OH"
+        unit_of_measurement: "ppb"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).c2h5oh }}"
+
+      - name: "Particle VOC"
+        unit_of_measurement: "ppb"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).voc }}"
+
+      - name: "Particle CO"
+        unit_of_measurement: "ppb"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).co }}"
+
+      - name: "Particle AQI"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).aqi }}"
+
+      - name: "Particle AQI decimal"
+        state_class: measurement
+        value_template: "{{ (value_json.result | from_json).aqiDecimal }}"
+
+      - name: "Particle AQI description"
+        value_template: "{{ (value_json.result | from_json).aqiDescription }}"
+
+# Send the current boot ID so delayed retries cannot restart a new boot.
+rest_command:
+  photon_air_quality_reboot:
+    url: !secret photon_air_quality_reboot_url
+    method: POST
+    headers: *photon2_headers
+    content_type: application/x-www-form-urlencoded
+    payload: "arg=reboot%3A{{ boot_id | default(0) | int(0) }}"
+    timeout: 20
+
+# Both the dashboard and the recovery automation use this guard.
+script:
+  photon_air_quality_reboot:
+    alias: Photon 2 air quality reboot
+    icon: mdi:restart
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - variables:
+          boot: "{{ states('sensor.photon_diag_boot_count') | int(0) }}"
+      - if:
+          - condition: template
+            value_template: >-
+              {% set up = states('sensor.photon_diag_uptime_sec') | int(-1) %}
+              {% set n = states('sensor.photon_diag_incident_reboots') | int(-1) %}
+              {{ up >= 0 and 0 <= n < 3 and states('sensor.photon_diag_boot_count') | int(0) > 0
+                 and states('sensor.photon_diag_recovery_locked') | lower == 'false'
+                 and states('sensor.photon_diag_cloud') | lower == 'true'
+                 and as_timestamp(now()) - as_timestamp(states.sensor.photon_diag_uptime_sec.last_changed) < 150 }}
+        then:
+          - action: rest_command.photon_air_quality_reboot
+            data:
+              boot_id: "{{ boot }}"
+            response_variable: reply
+            continue_on_error: true
+          - action: persistent_notification.create
+            data:
+              notification_id: photon_air_quality_reboot
+              title: Photon 2 reboot
+              message: >-
+                {% if reply is defined and reply.status == 200 and reply.content is mapping and reply.content.get('return_value') == 1 %}
+                  Reboot accepted for boot {{ boot }}. Allow about four minutes for a fresh sample.
+                {% else %}
+                  Reboot unconfirmed for boot {{ boot }}. Check Diagnostics before retrying.
+                {% endif %}
+          - delay: '00:02:00'
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: photon_air_quality_reboot
+              title: Photon 2 reboot unavailable
+              message: Check cloud connectivity, diagnostic freshness and the three-reboot limit.
+
+
+automation: !include automations.yaml

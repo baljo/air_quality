@@ -1,0 +1,4 @@
+# Merge into configuration.yaml. Keep existing keys under homeassistant.
+homeassistant:
+  packages:
+    air_quality: !include air_quality/package.yaml
