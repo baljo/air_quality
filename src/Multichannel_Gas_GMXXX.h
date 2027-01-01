@@ -87,7 +87,8 @@ class GAS_GMXXX {
     };
   private:
     T* _Wire;
-    bool isPreheated;
+    bool isPreheated = false;
+    bool writeOK = false;  // A failed command/read returns UINT32_MAX.
     uint8_t GMXXX_ADDRESS;
     void GMXXXWriteByte(uint8_t cmd);
     uint32_t GMXXXRead32();

@@ -74,7 +74,7 @@ template<class T>
 void GAS_GMXXX<T>::GMXXXWriteByte(uint8_t cmd) {
     _Wire->beginTransmission(GMXXX_ADDRESS); // transmit to device #4
     _Wire->write(cmd);              // sends one byte
-    _Wire->endTransmission();    // stop transmitting
+    writeOK = (_Wire->endTransmission() == 0);    // stop transmitting
     delay(1);
 }
 
@@ -85,13 +85,13 @@ void GAS_GMXXX<T>::GMXXXWriteByte(uint8_t cmd) {
 */
 template<class T>
 uint32_t GAS_GMXXX<T>::GMXXXRead32() {
-    uint8_t index = 0;
+    if (!writeOK || _Wire->requestFrom((int)GMXXX_ADDRESS, (int)4) != 4)
+        return UINT32_MAX;
     uint32_t value = 0;
-    _Wire->requestFrom((int)GMXXX_ADDRESS, (int)4);
-    while (_Wire->available()) { // slave may send less than requested
-        uint8_t byte = _Wire->read(); // receive a byte as character
-        value += byte << (8 * index);
-        index++;
+    for (unsigned index = 0; index < 4; ++index) {
+        int byteValue = _Wire->read();
+        if (byteValue < 0) return UINT32_MAX;
+        value |= uint32_t(byteValue) << (8 * index);
     }
     delay(1);
     return value;

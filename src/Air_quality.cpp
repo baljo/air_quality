@@ -3,6 +3,8 @@
 // Include Particle Device OS APIs
 
 #include "Particle.h"
+#include <cmath>
+#include "RecoveryManager.h"
 #include "Arduino.h"
 #include <Adafruit_GFX.h>
 //#include <Adafruit_ST7789.h>
@@ -92,7 +94,8 @@ GAS_GMXXX<TwoWire> gas;
 
 SensirionI2CSen5x sen5x;
 SensirionI2cScd4x scd4x;
-char json_str[512] = "";
+char json_str[768] = "{}";
+aq::RecoveryManager recovery;
 
 // Struct to hold AQI value and description
 struct AQIResult {
@@ -406,15 +409,22 @@ AQIResult calculateAQI(float pm2_5, float pm10) {
 
 
 
+// A single bounded attempt. Leave the regular 3-minute schedule running.
+static void restartSensors() {
+    sen5x.deviceReset();
+    sen5x.setTemperatureOffsetSimple(0.0f);
+    sen5x.startMeasurement();
+    scd4x.stopPeriodicMeasurement();
+    scd4x.reinit();
+    scd4x.startPeriodicMeasurement();
+    gas.begin(Wire, 0x08);
+}
+
 void setup() {
-  Serial.begin(115200);
-    while (!Serial) {
-        delay(100);
-    }
-
+    Serial.begin(115200);
+    recovery.begin();
+    if (!Particle.variable("air_quality_json", json_str)) Log.error("Measurement registration failed");
     Wire.begin();
-    Particle.variable("air_quality_json", json_str);
-
     sen5x.begin(Wire);
     sen5x.startFanCleaning();
     scd4x.begin(Wire, SCD41_I2C_ADDR_62);
@@ -549,16 +559,13 @@ void setup() {
 
 
 void loop() {
-  // Add display updates here
-  static int i = 0;
+  recovery.service(restartSensors);
 
   unsigned long currentMillis = millis();
 
   uint16_t error;
   char errorMessage[256];
 
-  //sen5x.startFanCleaning();
-  //delay(2000);
 
   // Action 1: Trigger every 'interval1' milliseconds
   if (currentMillis - previousMillis1 >= interval1) {
@@ -608,11 +615,19 @@ void loop() {
         }
     }
 
-    int NO2 = gas.getGM102B();  //NO2
-    int C2H5OH = gas.getGM302B();  //C2H5OH
-    int VOC = gas.getGM502B();  //VOC
-    int CO = gas.getGM702B();  //CO
-
+    const uint32_t rawGas[] = {gas.getGM102B(), gas.getGM302B(), gas.getGM502B(), gas.getGM702B()};
+    bool gasBad = false;
+    for (auto v : rawGas) gasBad |= v >= GM_RESOLUTION;
+    const bool senBad = error || !std::isfinite(massConcentrationPm1p0) || !std::isfinite(massConcentrationPm2p5) ||
+        !std::isfinite(massConcentrationPm4p0) || !std::isfinite(massConcentrationPm10p0) ||
+        !std::isfinite(ambientHumidity) || !std::isfinite(ambientTemperature) || !std::isfinite(vocIndex) || !std::isfinite(noxIndex);
+    const bool scdBad = scdError || !scdDataReady || !co2Concentration ||
+        !std::isfinite(scdTemperature) || !std::isfinite(scdHumidity);
+    if (senBad || scdBad || gasBad) {
+        recovery.reject(senBad, scdBad, gasBad);
+        return;
+    }
+    const int NO2 = rawGas[0], C2H5OH = rawGas[1], VOC = rawGas[2], CO = rawGas[3];
     AQIResult aqiResult = calculateAQI(massConcentrationPm2p5, massConcentrationPm10p0);
     // int aqi = calculateAQI(vocIndex, massConcentrationPm2p5, massConcentrationPm1p0, NO2, CO, co2CsvSlot);
     Serial.println("Custom AQI: " + String( aqiResult.intValue));
@@ -621,133 +636,44 @@ void loop() {
 
     show_AQI( aqiResult.intValue);
 
-    if (error) {
-        Serial.print("Error trying to execute readMeasuredValues(): ");
-        errorToString(error, errorMessage, 256);
-        Serial.println(errorMessage);
-    } else {
+    const uint32_t sampleUtc = aq::utcNow();
+    static char nextJson[sizeof(json_str)];
+    char data_str[256];
+    const int csv_len = snprintf(data_str, sizeof(data_str), "%.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %d, %d, %d, %d, %d, %.2f, %s", ambientTemperature, ambientHumidity, vocIndex, noxIndex, massConcentrationPm1p0, massConcentrationPm2p5, massConcentrationPm4p0, massConcentrationPm10p0, co2CsvSlot, NO2, C2H5OH, VOC, CO,  aqiResult.intValue, aqiResult.decimalValue, aqiResult.description.c_str());
 
-        char data_str[256];
-        snprintf(data_str, sizeof(data_str), "%.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %d, %d, %d, %d, %d, %.2f, %s", ambientTemperature, ambientHumidity, vocIndex, noxIndex, massConcentrationPm1p0, massConcentrationPm2p5, massConcentrationPm4p0, massConcentrationPm10p0, co2CsvSlot, NO2, C2H5OH, VOC, CO,  aqiResult.intValue, aqiResult.decimalValue, aqiResult.description.c_str());
+    int json_len = snprintf(
+        nextJson,
+        sizeof(nextJson),
+        "{\"ambientTemperature\":%.2f,\"ambientHumidity\":%.2f,\"vocIndex\":%.2f,\"noxIndex\":%.2f,\"pm1p0\":%.2f,\"pm2p5\":%.2f,\"pm4p0\":%.2f,\"pm10p0\":%.2f,\"co2\":%u,\"scdTemperature\":%.2f,\"scdHumidity\":%.2f,\"co2CsvSlot\":%.2f,\"no2\":%d,\"c2h5oh\":%d,\"voc\":%d,\"co\":%d,\"aqi\":%d,\"aqiDecimal\":%.2f,\"aqiDescription\":\"%s\",\"sampleSeq\":%u,\"sampleUtc\":%u,\"bootId\":%u}",
+        ambientTemperature,
+        ambientHumidity,
+        vocIndex,
+        noxIndex,
+        massConcentrationPm1p0,
+        massConcentrationPm2p5,
+        massConcentrationPm4p0,
+        massConcentrationPm10p0,
+        unsigned(co2Concentration),
+        scdTemperature,
+        scdHumidity,
+        co2CsvSlot,
+        NO2,
+        C2H5OH,
+        VOC,
+        CO,
+        aqiResult.intValue,
+        aqiResult.decimalValue,
+        aqiResult.description.c_str(), unsigned(recovery.nextSequence()), unsigned(sampleUtc), unsigned(recovery.bootId())
+    );
 
-        int json_len = snprintf(
-            json_str,
-            sizeof(json_str),
-            "{\"ambientTemperature\":%.2f,\"ambientHumidity\":%.2f,\"vocIndex\":%.2f,\"noxIndex\":%.2f,\"pm1p0\":%.2f,\"pm2p5\":%.2f,\"pm4p0\":%.2f,\"pm10p0\":%.2f,\"co2\":%u,\"scdTemperature\":%.2f,\"scdHumidity\":%.2f,\"co2CsvSlot\":%.2f,\"no2\":%d,\"c2h5oh\":%d,\"voc\":%d,\"co\":%d,\"aqi\":%d,\"aqiDecimal\":%.2f,\"aqiDescription\":\"%s\"}",
-            ambientTemperature,
-            ambientHumidity,
-            vocIndex,
-            noxIndex,
-            massConcentrationPm1p0,
-            massConcentrationPm2p5,
-            massConcentrationPm4p0,
-            massConcentrationPm10p0,
-            co2Concentration,
-            scdTemperature,
-            scdHumidity,
-            co2CsvSlot,
-            NO2,
-            C2H5OH,
-            VOC,
-            CO,
-            aqiResult.intValue,
-            aqiResult.decimalValue,
-            aqiResult.description.c_str()
-        );
-
-        if (json_len < 0 || json_len >= (int)sizeof(json_str)) {
-            Serial.println("JSON truncated!");
-        } else {
-            Serial.println(json_str);
-        }
-        Serial.print(data_str);
-
-        Particle.publish("air_quality", data_str);
-        Particle.publish("air_quality_json", json_str);
-
-        Serial.print("Pm1p0: ");
-        Serial.print(massConcentrationPm1p0);
-        Serial.print("\t");
-        Serial.print("Pm2p5: ");
-        Serial.print(massConcentrationPm2p5);
-        Serial.print("\t");
-        Serial.print("Pm4p0: ");
-        Serial.print(massConcentrationPm4p0);
-        Serial.print("\t");
-        Serial.print("Pm10p0: ");
-        Serial.print(massConcentrationPm10p0);
-        Serial.print("\t");
-        Serial.print("AmbientHumidity: ");
-        if (isnan(ambientHumidity)) {
-            Serial.print("n/a");
-        } else {
-            Serial.print(ambientHumidity);
-        }
-        Serial.print("\t");
-        Serial.print("AmbientTemp: ");
-        if (isnan(ambientTemperature)) {
-            Serial.print("n/a");
-        } else {
-            Serial.print(ambientTemperature);
-        }
-        Serial.print("\t");
-        Serial.print("VocIndex: ");
-        if (isnan(vocIndex)) {
-            Serial.print("n/a");
-        } else {
-            Serial.print(vocIndex);
-        }
-        Serial.print("\t");
-        Serial.print("NoxIndex: ");
-        if (isnan(noxIndex)) {
-            Serial.println("n/a");
-        } else {
-            Serial.println(noxIndex);
-        }
-        
-
-        Serial.print("NO2: ");
-        Serial.println(NO2);
-        Serial.print("C2H5OH: ");
-        Serial.println(C2H5OH);
-        Serial.print("VOC: ");
-        Serial.println(VOC);
-        Serial.print("CO: ");
-        Serial.println(CO);
-
-
-        Serial.print("CO2 concentration [ppm]: ");
-        Serial.println(co2Concentration);
-        Serial.print("SCD41 Temperature [C]: ");
-        Serial.println(scdTemperature);
-        Serial.print("SCD41 Humidity [%RH]: ");
-        Serial.println(scdHumidity);
-        Serial.print("CO2 CSV slot value: ");
-        Serial.println(co2CsvSlot);
-
+    if (csv_len < 0 || size_t(csv_len) >= sizeof(data_str) ||
+        json_len < 0 || size_t(json_len) >= sizeof(nextJson)) {
+        recovery.reject(false, false, false, true);
+        return;
     }
-
-    // lcd.setCursor(1, 10);
-
-    // char str[20];
-
-    // sprintf(str,"vocI: %.2f\n\n", vocIndex);
-    // lcd.print(str);
-
-    // sprintf(str,"nocI: %.2f\n\n", noxIndex);
-    // lcd.print(str);
-
-    // sprintf(str,"Temp: %.2f\n\n", ambientTemperature);
-    // lcd.print(str);
-
-    // sprintf(str,"Humi: %.2f\n\n", ambientHumidity);
-    // lcd.print(str);
-
-    // sprintf(str,"Pm10p: %.2f\n", massConcentrationPm10p0);
-    // lcd.print(str);
+    memcpy(json_str, nextJson, json_len + 1);
+    Serial.println(json_str);
+    Serial.println(data_str);
+    recovery.submit(json_str, data_str, sampleUtc);
   }
-//System.sleep(config);
-
-
-  //delay(100);
 }
